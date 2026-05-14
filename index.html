@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Summer House Bookings</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f7f4;
+      color: #1a2e25;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #2d6a4f, #40916c);
+      color: white;
+      padding: 24px 32px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    header h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.5px; }
+    header p { margin-top: 4px; opacity: 0.85; font-size: 0.95rem; }
+
+    main {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 0 16px;
+      display: grid;
+      gap: 24px;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 640px) {
+      main { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.4rem; }
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #2d6a4f;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Calendar */
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .calendar-nav button {
+      background: none;
+      border: 1px solid #d0e8dc;
+      border-radius: 8px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 1rem;
+      color: #2d6a4f;
+      transition: background 0.15s;
+    }
+    .calendar-nav button:hover { background: #e8f5ee; }
+    .calendar-nav span { font-weight: 600; font-size: 1rem; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-header {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #6b8f7a;
+      padding: 4px 0;
+    }
+    .cal-day {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: default;
+      position: relative;
+      transition: background 0.1s;
+    }
+    .cal-day.empty { background: transparent; }
+    .cal-day.free { background: #e8f5ee; color: #1a2e25; }
+    .cal-day.booked {
+      background: #2d6a4f;
+      color: white;
+      cursor: pointer;
+    }
+    .cal-day.booked:hover { background: #245a42; }
+    .cal-day.today { outline: 2px solid #40916c; outline-offset: -2px; }
+    .cal-day .dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #74c69d;
+      margin-top: 2px;
+    }
+    .cal-day.booked .dot { background: rgba(255,255,255,0.6); }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: #4a6a58;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-box {
+      width: 14px; height: 14px;
+      border-radius: 4px;
+    }
+    .lb-free { background: #e8f5ee; border: 1px solid #b7dfc8; }
+    .lb-booked { background: #2d6a4f; }
+    .lb-today { border: 2px solid #40916c; background: #e8f5ee; }
+
+    /* Form */
+    .form-group { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #2d6a4f;
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="date"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #c8e6d5;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      color: #1a2e25;
+      background: #f8fdfb;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: #40916c; background: white; }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: #2d6a4f; color: white; }
+    .btn-primary:hover { background: #245a42; }
+
+    .error {
+      color: #c0392b;
+      font-size: 0.82rem;
+      margin-top: 8px;
+      display: none;
+    }
+    .error.show { display: block; }
+
+    /* Bookings list */
+    .bookings-card { grid-column: 1 / -1; }
+
+    .booking-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .booking-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #f8fdfb;
+      border-radius: 12px;
+      border: 1px solid #e0f0e8;
+    }
+    .booking-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+      flex-shrink: 0;
+      color: white;
+    }
+    .booking-info { flex: 1; min-width: 0; }
+    .booking-name { font-weight: 600; font-size: 0.95rem; }
+    .booking-dates { font-size: 0.82rem; color: #4a6a58; margin-top: 2px; }
+    .booking-note { font-size: 0.78rem; color: #6b8f7a; margin-top: 2px; font-style: italic; }
+    .booking-status {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 20px;
+      flex-shrink: 0;
+    }
+    .status-upcoming { background: #e8f5ee; color: #2d6a4f; }
+    .status-active { background: #2d6a4f; color: white; }
+    .status-past { background: #f0f0f0; color: #999; }
+
+    .btn-delete {
+      background: none;
+      border: 1px solid #f0c0bc;
+      color: #c0392b;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-delete:hover { background: #fdf0ef; }
+
+    .empty-state {
+      text-align: center;
+      color: #6b8f7a;
+      padding: 32px 0;
+      font-size: 0.9rem;
+    }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 8px; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      width: 340px;
+      max-width: 90vw;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    }
+    .modal h3 { font-size: 1rem; margin-bottom: 8px; }
+    .modal p { font-size: 0.88rem; color: #4a6a58; margin-bottom: 20px; }
+    .modal-btns { display: flex; gap: 10px; }
+    .btn-cancel-modal {
+      flex: 1; padding: 10px; border: 1.5px solid #c8e6d5;
+      border-radius: 10px; background: none; cursor: pointer;
+      font-size: 0.9rem; color: #2d6a4f; font-weight: 600;
+    }
+    .btn-cancel-modal:hover { background: #f0faf4; }
+    .btn-confirm-delete {
+      flex: 1; padding: 10px; border: none;
+      border-radius: 10px; background: #c0392b; color: white;
+      cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    }
+    .btn-confirm-delete:hover { background: #a93226; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏡 Summer House</h1>
+  <p>Family booking calendar</p>
+</header>
+
+<main>
+  <!-- Calendar -->
+  <div class="card">
+    <h2>📅 Calendar</h2>
+    <div class="calendar-nav">
+      <button id="prevMonth">‹</button>
+      <span id="monthLabel"></span>
+      <button id="nextMonth">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid">
+      <div class="cal-header">Sun</div>
+      <div class="cal-header">Mon</div>
+      <div class="cal-header">Tue</div>
+      <div class="cal-header">Wed</div>
+      <div class="cal-header">Thu</div>
+      <div class="cal-header">Fri</div>
+      <div class="cal-header">Sat</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-box lb-free"></div> Free</div>
+      <div class="legend-item"><div class="legend-box lb-booked"></div> Booked</div>
+      <div class="legend-item"><div class="legend-box lb-today"></div> Today</div>
+    </div>
+  </div>
+
+  <!-- Booking form -->
+  <div class="card">
+    <h2>✏️ Add Booking</h2>
+    <div class="form-group">
+      <label for="nameInput">Your name</label>
+      <input type="text" id="nameInput" placeholder="e.g. Anna" />
+    </div>
+    <div class="form-group">
+      <label for="startDate">Check-in</label>
+      <input type="date" id="startDate" />
+    </div>
+    <div class="form-group">
+      <label for="endDate">Check-out</label>
+      <input type="date" id="endDate" />
+    </div>
+    <div class="form-group">
+      <label for="noteInput">Note <span style="font-weight:400;color:#6b8f7a">(optional)</span></label>
+      <input type="text" id="noteInput" placeholder="e.g. Midsummer weekend" />
+    </div>
+    <div class="error" id="formError">Please fix the errors above.</div>
+    <button class="btn btn-primary" id="addBtn">Book dates</button>
+  </div>
+
+  <!-- Bookings list -->
+  <div class="card bookings-card">
+    <h2>📋 All Bookings</h2>
+    <div class="booking-list" id="bookingList"></div>
+  </div>
+</main>
+
+<!-- Delete confirmation modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>Remove booking?</h3>
+    <p id="modalDesc"></p>
+    <div class="modal-btns">
+      <button class="btn-cancel-modal" id="modalCancel">Keep it</button>
+      <button class="btn-confirm-delete" id="modalConfirm">Remove</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const COLORS = [
+    "#2d6a4f","#40916c","#d4a373","#8338ec","#e76f51",
+    "#219ebc","#c77dff","#e63946","#f4a261","#457b9d"
+  ];
+
+  function colorForName(name) {
+    let hash = 0;
+    for (let c of name) hash = c.charCodeAt(0) + ((hash << 5) - hash);
+    return COLORS[Math.abs(hash) % COLORS.length];
+  }
+
+  function initials(name) {
+    return name.trim().split(/\s+/).map(w => w[0].toUpperCase()).slice(0,2).join("");
+  }
+
+  function toDateStr(d) {
+    return d.toISOString().slice(0,10);
+  }
+
+  function parseDate(s) {
+    const [y,m,d] = s.split("-").map(Number);
+    return new Date(y, m-1, d);
+  }
+
+  function formatRange(start, end) {
+    const opts = { month: "short", day: "numeric" };
+    const s = parseDate(start), e = parseDate(end);
+    if (start === end) return s.toLocaleDateString("en-SE", {...opts, year:"numeric"});
+    const sameYear = s.getFullYear() === e.getFullYear();
+    const sameMonth = sameYear && s.getMonth() === e.getMonth();
+    if (sameMonth) return `${s.getDate()}–${e.getDate()} ${s.toLocaleDateString("en-SE",{month:"short"})} ${s.getFullYear()}`;
+    if (sameYear) return `${s.toLocaleDateString("en-SE",opts)} – ${e.toLocaleDateString("en-SE",opts)} ${e.getFullYear()}`;
+    return `${s.toLocaleDateString("en-SE",{...opts,year:"numeric"})} – ${e.toLocaleDateString("en-SE",{...opts,year:"numeric"})}`;
+  }
+
+  function loadBookings() {
+    return JSON.parse(localStorage.getItem("summerHouseBookings") || "[]");
+  }
+
+  function saveBookings(bookings) {
+    localStorage.setItem("summerHouseBookings", JSON.stringify(bookings));
+  }
+
+  function getStatus(start, end) {
+    const today = toDateStr(new Date());
+    if (end < today) return "past";
+    if (start <= today && end >= today) return "active";
+    return "upcoming";
+  }
+
+  // Calendar
+  let calYear, calMonth;
+  const today = new Date();
+  calYear = today.getFullYear();
+  calMonth = today.getMonth();
+
+  function getBookedDays() {
+    const bookings = loadBookings();
+    const map = {}; // date string -> booking name
+    for (const b of bookings) {
+      let cur = parseDate(b.start);
+      const end = parseDate(b.end);
+      while (cur <= end) {
+        const ds = toDateStr(cur);
+        if (!map[ds]) map[ds] = [];
+        map[ds].push(b);
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+    return map;
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById("calGrid");
+    // Remove day cells (keep headers = first 7 children)
+    while (grid.children.length > 7) grid.removeChild(grid.lastChild);
+
+    const monthNames = ["January","February","March","April","May","June",
+                        "July","August","September","October","November","December"];
+    document.getElementById("monthLabel").textContent = `${monthNames[calMonth]} ${calYear}`;
+
+    const bookedMap = getBookedDays();
+    const todayStr = toDateStr(new Date());
+    const firstDay = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+    for (let i = 0; i < firstDay; i++) {
+      const el = document.createElement("div");
+      el.className = "cal-day empty";
+      grid.appendChild(el);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = `${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      const bookings = bookedMap[ds];
+      const el = document.createElement("div");
+      el.className = "cal-day " + (bookings ? "booked" : "free");
+      if (ds === todayStr) el.classList.add("today");
+      el.textContent = d;
+
+      if (bookings) {
+        const dot = document.createElement("div");
+        dot.className = "dot";
+        el.appendChild(dot);
+        const names = [...new Set(bookings.map(b=>b.name))].join(", ");
+        el.title = names;
+        el.style.background = colorForName(bookings[0].name);
+      }
+      grid.appendChild(el);
+    }
+  }
+
+  document.getElementById("prevMonth").addEventListener("click", () => {
+    calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  document.getElementById("nextMonth").addEventListener("click", () => {
+    calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+
+  // Booking list
+  function renderList() {
+    const list = document.getElementById("bookingList");
+    const bookings = loadBookings().sort((a,b) => a.start.localeCompare(b.start));
+    list.innerHTML = "";
+
+    if (bookings.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🌿</div>No bookings yet — add the first one!</div>`;
+      return;
+    }
+
+    for (const b of bookings) {
+      const status = getStatus(b.start, b.end);
+      const item = document.createElement("div");
+      item.className = "booking-item";
+
+      const avatar = document.createElement("div");
+      avatar.className = "booking-avatar";
+      avatar.style.background = colorForName(b.name);
+      avatar.textContent = initials(b.name);
+
+      const info = document.createElement("div");
+      info.className = "booking-info";
+      info.innerHTML = `
+        <div class="booking-name">${escHtml(b.name)}</div>
+        <div class="booking-dates">${formatRange(b.start, b.end)}</div>
+        ${b.note ? `<div class="booking-note">${escHtml(b.note)}</div>` : ""}
+      `;
+
+      const badge = document.createElement("span");
+      badge.className = `booking-status status-${status}`;
+      badge.textContent = status === "active" ? "Now" : status.charAt(0).toUpperCase()+status.slice(1);
+
+      const del = document.createElement("button");
+      del.className = "btn-delete";
+      del.textContent = "Remove";
+      del.addEventListener("click", () => confirmDelete(b));
+
+      item.append(avatar, info, badge, del);
+      list.appendChild(item);
+    }
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  // Delete modal
+  let pendingDelete = null;
+  function confirmDelete(b) {
+    pendingDelete = b;
+    document.getElementById("modalDesc").textContent =
+      `Remove ${b.name}'s booking for ${formatRange(b.start, b.end)}?`;
+    document.getElementById("modalOverlay").classList.add("open");
+  }
+  document.getElementById("modalCancel").addEventListener("click", () => {
+    document.getElementById("modalOverlay").classList.remove("open");
+    pendingDelete = null;
+  });
+  document.getElementById("modalConfirm").addEventListener("click", () => {
+    if (!pendingDelete) return;
+    const bookings = loadBookings().filter(b => b.id !== pendingDelete.id);
+    saveBookings(bookings);
+    pendingDelete = null;
+    document.getElementById("modalOverlay").classList.remove("open");
+    renderCalendar();
+    renderList();
+  });
+
+  // Overlap check
+  function hasOverlap(start, end, excludeId) {
+    const bookings = loadBookings().filter(b => b.id !== excludeId);
+    const s = parseDate(start), e = parseDate(end);
+    for (const b of bookings) {
+      if (parseDate(b.end) >= s && parseDate(b.start) <= e) return b;
+    }
+    return null;
+  }
+
+  // Form
+  const nameInput = document.getElementById("nameInput");
+  const startDate = document.getElementById("startDate");
+  const endDate   = document.getElementById("endDate");
+  const noteInput = document.getElementById("noteInput");
+  const formError = document.getElementById("formError");
+
+  // Default start date to today
+  startDate.value = toDateStr(new Date());
+  endDate.value   = toDateStr(new Date());
+
+  startDate.addEventListener("change", () => {
+    if (endDate.value < startDate.value) endDate.value = startDate.value;
+  });
+
+  document.getElementById("addBtn").addEventListener("click", () => {
+    formError.classList.remove("show");
+    const name = nameInput.value.trim();
+    const start = startDate.value;
+    const end = endDate.value;
+
+    if (!name) { formError.textContent = "Please enter your name."; formError.classList.add("show"); return; }
+    if (!start || !end) { formError.textContent = "Please choose check-in and check-out dates."; formError.classList.add("show"); return; }
+    if (end < start) { formError.textContent = "Check-out must be on or after check-in."; formError.classList.add("show"); return; }
+
+    const conflict = hasOverlap(start, end, null);
+    if (conflict) {
+      formError.textContent = `${conflict.name} already has the house booked for overlapping dates (${formatRange(conflict.start, conflict.end)}).`;
+      formError.classList.add("show");
+      return;
+    }
+
+    const bookings = loadBookings();
+    bookings.push({
+      id: Date.now().toString(),
+      name,
+      start,
+      end,
+      note: noteInput.value.trim()
+    });
+    saveBookings(bookings);
+
+    nameInput.value = "";
+    noteInput.value = "";
+    startDate.value = toDateStr(new Date());
+    endDate.value   = toDateStr(new Date());
+
+    // Jump calendar to the booked month
+    const s = parseDate(start);
+    calYear = s.getFullYear();
+    calMonth = s.getMonth();
+
+    renderCalendar();
+    renderList();
+  });
+
+  renderCalendar();
+  renderList();
+</script>
+</body>
+</html>
